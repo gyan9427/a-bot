@@ -1,0 +1,51 @@
+version: '3.8'
+
+services:
+  # Ollama service commented out - using host Ollama instead
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: a-bot-ollama
+  #   ports:
+  #     - "11435:11434"  # Use different port to avoid conflict
+  #   volumes:
+  #     - ~/.ollama:/root/.ollama
+  #   environment:
+  #     - OLLAMA_HOST=0.0.0.0
+  #   restart: unless-stopped
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:11434/api/tags"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: a-bot-server
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./server:/app
+      - ./models:/home/gyan/Documents/a-bot/models  # Mount models directory
+    restart: unless-stopped
+    command: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    container_name: a-bot-client
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    environment:
+      - VITE_WS_URL=ws://localhost:8000/ws
+    restart: unless-stopped
+    command: npm run dev -- --host 0.0.0.0
